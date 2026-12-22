@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Zimmet Yönetimi</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { display: flex; min-height: 100vh; background-color: #f8f9fa; }
+        .sidebar { width: 250px; background-color: #343a40; color: white; padding: 20px; flex-shrink: 0; }
+        .sidebar a { color: #cfd8dc; text-decoration: none; display: block; padding: 10px; margin-bottom: 5px; border-radius: 5px; }
+        .sidebar a:hover, .sidebar a.active { background-color: #495057; color: white; }
+        .content { flex-grow: 1; padding: 20px; }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <h4 class="text-center mb-4">Envanter Takip</h4>
+        <a href="dashboard.html"><i class="fas fa-home me-2"></i> Anasayfa</a>
+        <a href="departments.html"><i class="fas fa-building me-2"></i> Departmanlar</a>
+        <a href="universities.html"><i class="fas fa-university me-2"></i> Üniversiteler</a>
+        <a href="employees.html"><i class="fas fa-users me-2"></i> Personel</a>
+        <a href="interns.html"><i class="fas fa-user-graduate me-2"></i> Stajyerler</a>
+        <a href="inventory.html"><i class="fas fa-laptop me-2"></i> Envanter</a>
+        <a href="assignments.html" class="active"><i class="fas fa-tasks me-2"></i> Zimmetler</a>
+        <a href="maintenance.html"><i class="fas fa-tools me-2"></i> Bakım</a>
+        <hr>
+        <a href="#" onclick="logout()" class="text-danger"><i class="fas fa-sign-out-alt me-2"></i> Çıkış Yap</a>
+    </div>
+
+    <div class="content">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2>Zimmet Listesi</h2>
+            <div>
+                <button class="btn btn-secondary me-2" onclick="UI.exportTableToPDF('assignmentTable', 'ZimmetListesi')">
+                    <i class="fas fa-file-pdf me-2"></i> Liste PDF
+                </button>
+                <button class="btn btn-primary" onclick="openAddModal()">
+                    <i class="fas fa-hand-holding"></i> Yeni Zimmet
+                </button>
+            </div>
+        </div>
+
+        <div class="row mb-3">
+            <div class="col-md-8">
+                <input type="text" id="searchInput" class="form-control" placeholder="Kişi adı veya ürün kodu ara...">
+            </div>
+            <div class="col-md-4 text-end">
+                <button class="btn btn-success" onclick="exportToExcel()">
+                    <i class="fas fa-file-excel me-2"></i> Excel İndir
+                </button>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <table class="table table-hover align-middle" id="assignmentTable">
+                    <thead>
+                        <tr>
+                            <th>Ürün Kodu</th>
+                            <th>Zimmetlenen Kişi</th>
+                            <th>Veriliş Tarihi</th>
+                            <th>İade Tarihi</th>
+                            <th>Durum</th>
+                            <th>İşlemler</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="assignModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalTitle">Ürün Zimmetle</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="assignForm">
+                        <input type="hidden" id="editId">
+                        <div class="mb-3">
+                            <label class="form-label">Zimmetlenecek Ürün</label>
+                            <select class="form-select" id="itemSelect" required>
+                                <option value="">Ürün Seçiniz...</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label d-block">Kime Zimmetlenecek?</label>
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input" type="radio" name="personType" id="typeEmployee" value="employee" checked onchange="togglePersonType()">
+                                <label class="form-check-label" for="typeEmployee">Personel</label>
+                            </div>
+                            <div class="form-check form-check-inline">
+                                <input class="form-check-input" type="radio" name="personType" id="typeIntern" value="intern" onchange="togglePersonType()">
+                                <label class="form-check-label" for="typeIntern">Stajyer</label>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Kişi Seçiniz</label>
+                            <select class="form-select" id="personSelect" required>
+                                <option value="">Önce tip seçiniz...</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Veriliş Tarihi</label>
+                            <input type="datetime-local" class="form-control" id="assignedAt">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Notlar</label>
+                            <textarea class="form-control" id="notes" rows="2"></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100" id="saveBtn">Zimmetle</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.19.3/package/dist/xlsx.full.min.js"></script>
+    <script src="assets/js/config.js"></script>
+    <script src="assets/js/ui.js"></script>
+    <script src="assets/js/auth.js"></script>
+    <script src="assets/js/api.js"></script>
+
+    <script>
+        requireAuth();
+
+        async function loadAssignments() {
+            UI.showLoading();
+            try {
+                const response = await fetchAuth("assignments"); 
+                if(response.ok) {
+                    const json = await response.json();
+                    const data = Array.isArray(json) ? json : (json.data || []);
+                    
+                    const tbody = document.getElementById("tableBody");
+                    tbody.innerHTML = "";
+
+                    data.forEach(item => {
+                        const assignedAtRaw = item.assignedAt || item.AssignedAt;
+                        const returnAtRaw = item.actualReturnAt || item.ActualReturnAt;
+                        const assigneeName = item.assigneeName || item.AssigneeName || 'Bilinmiyor';
+                        const itemCode = item.itemCode || item.ItemCode || '';
+                        const id = item.id || item.Id;
+
+                        const assignedDate = assignedAtRaw ? new Date(assignedAtRaw).toLocaleDateString("tr-TR") : "-";
+                        const returnDate = returnAtRaw ? new Date(returnAtRaw).toLocaleDateString("tr-TR") : "-";
+                        const isReturned = returnAtRaw != null;
+                        
+                        let statusBadge = isReturned 
+                            ? '<span class="badge bg-secondary">İade Edildi</span>' 
+                            : '<span class="badge bg-success">Aktif Zimmet</span>';
+
+                        let buttonsHtml = '';
+                        if (!isReturned) {
+                            buttonsHtml += `<button class="btn btn-sm btn-dark me-1" onclick="UI.createZimmetTutanagi('${assigneeName}', '${itemCode}')" title="Tutanak İndir"><i class="fas fa-file-contract"></i></button>`;
+                            buttonsHtml += `<button class="btn btn-sm btn-warning me-1" onclick="returnItem(${id})" title="İade Al"><i class="fas fa-undo"></i></button>`;
+                        }
+                        buttonsHtml += `<button class="btn btn-sm btn-primary me-1" onclick="openEditModal(${id})" title="Düzenle"><i class="fas fa-edit"></i></button>`;
+                        buttonsHtml += `<button class="btn btn-sm btn-danger" onclick="deleteAssignment(${id})" title="Sil"><i class="fas fa-trash"></i></button>`;
+
+                        tbody.innerHTML += `
+                            <tr>
+                                <td class="fw-bold">${itemCode}</td>
+                                <td>${assigneeName}</td>
+                                <td>${assignedDate}</td>
+                                <td>${returnDate}</td>
+                                <td>${statusBadge}</td>
+                                <td>${buttonsHtml}</td>
+                            </tr>
+                        `;
+                    });
+                }
+            } catch (e) { 
+                console.error(e);
+                UI.error("Liste yüklenirken hata oluştu."); 
+            } finally { 
+                UI.hideLoading(); 
+            }
+        }
+
+        async function populateFormDefaults() {
+            const select = document.getElementById("itemSelect");
+            select.innerHTML = '<option value="">Yükleniyor...</option>';
+            
+            try {
+                const invResponse = await fetchAuth("inventoryitems"); 
+                if(invResponse.ok) {
+                    const json = await invResponse.json();
+                    const items = Array.isArray(json) ? json : (json.data || []);
+                    
+                    select.innerHTML = '<option value="">Ürün Seçiniz...</option>';
+                    
+                    const availableItems = items.filter(i => {
+                        const s = i.status !== undefined ? i.status : i.Status;
+                        return s == 0 || s === 'Available' || s === 'Müsait';
+                    });
+
+                    if (availableItems.length === 0) {
+                        select.innerHTML += '<option value="" disabled>Müsait ürün yok</option>';
+                    }
+
+                    availableItems.forEach(item => {
+                        const id = item.id || item.Id;
+                        const code = item.itemCode || item.ItemCode || "";
+                        const brand = item.brand || item.Brand || "";
+                        const model = item.model || item.Model || "";
+                        select.innerHTML += `<option value="${id}">${code} - ${brand} ${model}</option>`;
+                    });
+                } else { select.innerHTML = '<option value="">Ürünler alınamadı</option>'; }
+            } catch (e) { select.innerHTML = '<option value="">Hata</option>'; }
+
+            await togglePersonType();
+        }
+
+        async function togglePersonType() {
+            const isEmployee = document.getElementById("typeEmployee").checked;
+            const select = document.getElementById("personSelect");
+            
+            select.innerHTML = '<option value="">Yükleniyor...</option>';
+            select.disabled = true;
+            
+            let url = isEmployee ? "employees" : "interns"; 
+
+            try {
+                const response = await fetchAuth(url);
+                if(response.ok) {
+                    const json = await response.json();
+                    const people = Array.isArray(json) ? json : (json.data || []);
+                    
+                    select.innerHTML = '<option value="">Kişi Seçiniz...</option>';
+                    
+                    if (people.length === 0) { select.innerHTML += '<option value="" disabled>Liste boş</option>'; }
+
+                    people.forEach(p => {
+                        const id = p.id || p.Id;
+                        const name = p.firstName || p.FirstName || p.Name || ""; 
+                        const surname = p.lastName || p.LastName || "";
+                        const fullName = p.fullName || p.FullName || (surname ? `${name} ${surname}` : name);
+                        select.innerHTML += `<option value="${id}">${fullName}</option>`;
+                    });
+                } else { select.innerHTML = '<option value="">Liste alınamadı</option>'; }
+            } catch (e) { select.innerHTML = '<option value="">Hata</option>'; } 
+            finally { select.disabled = false; }
+        }
+
+        function openAddModal() {
+            populateFormDefaults(); 
+            document.getElementById("assignForm").reset();
+            document.getElementById("editId").value = "";
+            const now = new Date();
+            now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+            document.getElementById("assignedAt").value = now.toISOString().slice(0, 16);
+            document.getElementById("modalTitle").innerText = "Yeni Zimmet Oluştur";
+            document.getElementById("saveBtn").innerText = "Zimmetle";
+            document.getElementById("typeEmployee").checked = true;
+            new bootstrap.Modal(document.getElementById('assignModal')).show();
+        }
+
+        async function openEditModal(id) {
+            UI.showLoading();
+            await populateFormDefaults(); 
+            try {
+                const response = await fetchAuth(`assignments/${id}`);
+                if(response.ok) {
+                    const json = await response.json();
+                    const item = json.data ? json.data : json;
+                    
+                    document.getElementById("itemSelect").value = item.inventoryItemId || item.InventoryItemId;
+                    document.getElementById("notes").value = item.notes || item.Notes || "";
+                    
+                    const dateRaw = item.assignedAt || item.AssignedAt;
+                    if (dateRaw) {
+                        const d = new Date(dateRaw);
+                        d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+                        document.getElementById("assignedAt").value = d.toISOString().slice(0, 16);
+                    }
+                    
+                    const internId = item.internId || item.InternId || item.studentId || item.StudentId;
+                    const employeeId = item.employeeId || item.EmployeeId;
+
+                    if (internId) {
+                        document.getElementById("typeIntern").checked = true;
+                        await togglePersonType(); 
+                        document.getElementById("personSelect").value = internId;
+                    } else {
+                        document.getElementById("typeEmployee").checked = true;
+                        await togglePersonType(); 
+                        document.getElementById("personSelect").value = employeeId;
+                    }
+                    
+                    document.getElementById("editId").value = item.id || item.Id;
+                    document.getElementById("modalTitle").innerText = "Zimmet Düzenle";
+                    document.getElementById("saveBtn").innerText = "Güncelle";
+                    
+                    new bootstrap.Modal(document.getElementById('assignModal')).show();
+                }
+            } catch (e) { UI.error("Kayıt detayları alınamadı."); } finally { UI.hideLoading(); }
+        }
+
+        document.getElementById("assignForm").addEventListener("submit", async function(e) {
+            e.preventDefault();
+            const editId = document.getElementById("editId").value;
+            const isUpdate = editId !== "";
+            const inventoryItemId = document.getElementById("itemSelect").value;
+            const personId = document.getElementById("personSelect").value;
+            const isEmployee = document.getElementById("typeEmployee").checked;
+            const notes = document.getElementById("notes").value;
+            const assignedAt = document.getElementById("assignedAt").value;
+
+            if(!inventoryItemId || !personId) { UI.warning("Lütfen tüm alanları seçiniz."); return; }
+
+            const payload = {
+                id: isUpdate ? parseInt(editId) : 0,
+                inventoryItemId: parseInt(inventoryItemId),
+                assignedAt: assignedAt ? new Date(assignedAt).toISOString() : new Date().toISOString(),
+                notes: notes,
+                employeeId: isEmployee ? parseInt(personId) : null,
+                internId: !isEmployee ? parseInt(personId) : null
+            };
+
+            UI.showLoading();
+            try {
+                let response;
+                if(isUpdate) response = await fetchAuth(`assignments/${editId}`, { method: "PUT", body: JSON.stringify(payload) });
+                else response = await fetchAuth("assignments", { method: "POST", body: JSON.stringify(payload) }); 
+
+                if(response.ok) {
+                    bootstrap.Modal.getInstance(document.getElementById('assignModal')).hide();
+                    document.getElementById("assignForm").reset();
+                    loadAssignments(); 
+                    UI.success(isUpdate ? "Güncellendi" : "Oluşturuldu");
+                } else {
+                    let errorDetails = "Zimmetleme başarısız.";
+                    try {
+                        const errJson = await response.json();
+                        if (errJson.errors) errorDetails = Object.values(errJson.errors)[0][0];
+                        else if (errJson.Message) errorDetails = errJson.Message;
+                    } catch (e) {
+                         const errText = await response.text();
+                         errorDetails = `Hata: ${errText.substring(0, 100)}`;
+                    }
+                    UI.error(errorDetails);
+                }
+            } catch (err) { UI.error("Bağlantı hatası."); } finally { UI.hideLoading(); }
+        });
+
+        async function returnItem(assignmentId) {
+            if(await UI.confirm("İade Al?", "Ürün depoya dönecek.")) {
+                const payload = { assignmentId: assignmentId, actualReturnAt: new Date().toISOString() };
+                try {
+                    const response = await fetchAuth("assignments/return", { method: "POST", body: JSON.stringify(payload) });
+                    if(response.ok) { loadAssignments(); UI.success("İade alındı."); }
+                    else UI.error("Hata.");
+                } catch (err) { UI.error("Bağlantı hatası."); }
+            }
+        }
+
+        async function deleteAssignment(id) {
+            if(await UI.confirm("Silinecek?", "Kayıt kalıcı olarak silinecek.")) {
+                try {
+                    const response = await fetchAuth(`assignments/${id}`, { method: "DELETE" });
+                    if(response.ok) { loadAssignments(); UI.toast("Silindi"); }
+                    else if(response.status !== 403) UI.error("Silinemedi.");
+                } catch (err) { UI.error("Hata."); }
+            }
+        }
+
+        document.getElementById('searchInput').addEventListener('keyup', function() {
+            const searchValue = this.value.toLowerCase();
+            const rows = document.querySelectorAll('#tableBody tr');
+            rows.forEach(row => {
+                row.style.display = row.textContent.toLowerCase().includes(searchValue) ? '' : 'none';
+            });
+        });
+
+        function exportToExcel() {
+            const table = document.getElementById("assignmentTable");
+            const tableClone = table.cloneNode(true);
+            const rows = tableClone.rows;
+            for (let i = 0; i < rows.length; i++) rows[i].deleteCell(-1);
+            const wb = XLSX.utils.table_to_book(tableClone, {sheet: "Zimmetler"});
+            XLSX.writeFile(wb, "ZimmetListesi.xlsx");
+        }
+
+        loadAssignments();
+    </script>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/7.0.5/signalr.min.js"></script>
+    <script src="assets/js/signalr-manager.js"></script>
+
+</body>
+</html>

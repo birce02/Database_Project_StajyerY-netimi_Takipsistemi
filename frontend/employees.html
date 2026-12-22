@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Personel Yönetimi | Envanter Takip</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { display: flex; min-height: 100vh; background-color: #f8f9fa; }
+        .sidebar { width: 250px; background-color: #343a40; color: white; padding: 20px; flex-shrink: 0; }
+        .sidebar a { color: #cfd8dc; text-decoration: none; display: block; padding: 10px; margin-bottom: 5px; border-radius: 5px; }
+        .sidebar a:hover, .sidebar a.active { background-color: #495057; color: white; }
+        .content { flex-grow: 1; padding: 20px; overflow-x: hidden; }
+        .badge-experience { font-size: 0.8rem; padding: 5px 10px; }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <h4 class="text-center mb-4">Envanter Takip</h4>
+        <a href="dashboard.html"><i class="fas fa-home me-2"></i> Anasayfa</a>
+        <a href="departments.html"><i class="fas fa-building me-2"></i> Departmanlar</a>
+        <a href="universities.html"><i class="fas fa-university me-2"></i> Üniversiteler</a>
+        <a href="employees.html" class="active"><i class="fas fa-users me-2"></i> Personel</a>
+        <a href="interns.html"><i class="fas fa-user-graduate me-2"></i> Stajyerler</a>
+        <a href="inventory.html"><i class="fas fa-laptop me-2"></i> Envanter</a>
+        <a href="assignments.html"><i class="fas fa-tasks me-2"></i> Zimmetler</a>
+        <a href="maintenance.html"><i class="fas fa-tools me-2"></i> Bakım</a>
+        <hr>
+        <a href="#" onclick="logout()" class="text-danger"><i class="fas fa-sign-out-alt me-2"></i> Çıkış Yap</a>
+    </div>
+
+    <div class="content">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2>Personel Listesi</h2>
+            <div>
+                <button class="btn btn-secondary me-2" onclick="UI.exportTableToPDF('employeeTable', 'PersonelListesi')">
+                    <i class="fas fa-file-pdf me-2"></i> PDF İndir
+                </button>
+                <button class="btn btn-primary" onclick="openAddModal()">
+                    <i class="fas fa-plus"></i> Yeni Personel
+                </button>
+            </div>
+        </div>
+
+        <div class="row mb-3">
+            <div class="col-md-5">
+                <div class="input-group">
+                    <span class="input-group-text"><i class="fas fa-search"></i></span>
+                    <input type="text" id="searchInput" class="form-control" placeholder="İsim, email veya departman ara...">
+                </div>
+            </div>
+            <div class="col-md-7 text-end">
+                <button class="btn btn-info text-white me-2" onclick="downloadTemplate()">
+                    <i class="fas fa-download me-2"></i> Şablon İndir
+                </button>
+                <input type="file" id="excelInput" accept=".xlsx, .xls" style="display: none;" />
+                <button class="btn btn-warning me-2 text-dark" onclick="document.getElementById('excelInput').click()">
+                    <i class="fas fa-file-upload me-2"></i> Excel Yükle
+                </button>
+                <button class="btn btn-success" onclick="exportToExcel()">
+                    <i class="fas fa-file-excel me-2"></i> Excel İndir
+                </button>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-body p-0">
+                <table class="table table-hover align-middle mb-0" id="employeeTable">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Ad Soyad</th>
+                            <th>Email</th>
+                            <th>Telefon</th>
+                            <th>Departman</th>
+                            <th>Rol</th>
+                            <th>Deneyim</th>
+                            <th class="text-end px-4">İşlemler</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody">
+                        </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="employeeModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalTitle">Yeni Personel Ekle</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="employeeForm">
+                        <input type="hidden" id="editId">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Ad</label>
+                                <input type="text" class="form-control" id="firstName" required>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Soyad</label>
+                                <input type="text" class="form-control" id="lastName" required>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Email</label>
+                            <input type="email" class="form-control" id="email" required>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Telefon</label>
+                                <input type="text" class="form-control" id="phone" placeholder="5XXXXXXXXX" required>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">İşe Başlama Tarihi</label>
+                                <input type="date" class="form-control" id="startDate" required>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Departman</label>
+                            <select class="form-select" id="departmentSelect" required>
+                                <option value="">Yükleniyor...</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Sistem Rolü</label>
+                            <select class="form-select" id="roleSelect">
+                                <option value="User">User</option>
+                                <option value="Admin">Admin</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100 py-2" id="saveBtn">Kaydet</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.19.3/package/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/7.0.5/signalr.min.js"></script>
+    
+    <script src="assets/js/config.js"></script>
+    <script src="assets/js/ui.js"></script>
+    <script src="assets/js/auth.js"></script>
+    <script src="assets/js/api.js"></script>
+    <script src="assets/js/signalr-manager.js"></script>
+
+    <script>
+        // 1. Yetki ve Başlangıç Kontrolü
+        requireAuth();
+
+        function checkAdminAuthority() {
+            const role = localStorage.getItem("userRole") || "User";
+            if (role.toLowerCase() !== "admin") {
+                UI.error("Güvenlik Kısıtı: Sadece Admin yetkisi olanlar bu işlemi yapabilir.");
+                return false;
+            }
+            return true;
+        }
+
+        function logout() {
+            if(confirm("Çıkış yapmak istediğinize emin misiniz?")) {
+                forceLogout();
+            }
+        }
+
+        // 2. Veri Yükleme (DÜZELTİLDİ)
+        async function loadEmployees() {
+            UI.showLoading();
+            let deptMap = {};
+            const tbody = document.getElementById("tableBody");
+            
+            try {
+                // Önce Departmanları çekip eşleyelim (ID -> İsim)
+                const deptRes = await fetchAuth("departments");
+                if(deptRes && deptRes.ok) { 
+                    const dJson = await deptRes.json();
+                    const depts = dJson.data || dJson || [];
+                    depts.forEach(d => deptMap[d.id] = d.name); 
+                }
+
+                // Personelleri çek
+                const response = await fetchAuth("employees");
+                UI.hideLoading();
+
+                if(response && response.ok) {
+                    const json = await response.json();
+                    // ÖNEMLİ: Backend'den gelen verinin yapısına göre esnek karşılama
+                    const data = Array.isArray(json) ? json : (json.data || []);
+                    
+                    tbody.innerHTML = "";
+                    if(data.length === 0) {
+                        tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4">Kayıtlı personel bulunamadı.</td></tr>';
+                        return;
+                    }
+
+                    data.forEach(emp => {
+                        const deptName = emp.departmentName || deptMap[emp.departmentId] || "Bilinmiyor";
+                        const roleBadgeClass = (emp.role || "").toLowerCase() === 'admin' ? 'bg-danger' : 'bg-primary';
+                        
+                        tbody.innerHTML += `
+                            <tr>
+                                <td class="px-3">
+                                    <div class="fw-bold text-dark">${emp.firstName} ${emp.lastName}</div>
+                                    <small class="text-muted">${emp.role || 'Personel'}</small>
+                                </td>
+                                <td>${emp.email}</td>
+                                <td>${emp.phone || '-'}</td>
+                                <td><span class="badge bg-info text-dark">${deptName}</span></td>
+                                <td><span class="badge ${roleBadgeClass}">${emp.role || 'User'}</span></td>
+                                <td>${calculateExperience(emp.startDate)}</td>
+                                <td class="text-end px-4">
+                                    <button class="btn btn-sm btn-outline-primary me-1" onclick="openEditModal(${emp.id})"><i class="fas fa-edit"></i></button>
+                                    <button class="btn btn-sm btn-outline-danger" onclick="deleteEmployee(${emp.id})"><i class="fas fa-trash"></i></button>
+                                </td>
+                            </tr>`;
+                    });
+                }
+            } catch (e) { 
+                console.error("Yükleme Hatası:", e);
+                UI.hideLoading(); 
+                UI.error("Veriler yüklenemedi. Sunucu bağlantısını kontrol edin."); 
+            }
+        }
+
+        // 3. Deneyim Hesaplama
+        function calculateExperience(dateString) {
+            if (!dateString) return '-';
+            const start = new Date(dateString);
+            const now = new Date();
+            let years = now.getFullYear() - start.getFullYear();
+            let months = now.getMonth() - start.getMonth();
+            if (now.getDate() < start.getDate()) months--;
+            if (months < 0) { years--; months += 12; }
+            
+            let res = years > 0 ? `${years}y ` : "";
+            res += months > 0 ? `${months}ay` : (res === "" ? "Yeni" : "");
+            return `<span class="badge bg-secondary badge-experience">${res}</span>`;
+        }
+
+        // 4. Modal İşlemleri
+        async function openAddModal() {
+            if(!checkAdminAuthority()) return;
+            await loadDepartmentsToSelect();
+            document.getElementById("employeeForm").reset();
+            document.getElementById("editId").value = "";
+            document.getElementById("modalTitle").innerText = "Yeni Personel Ekle";
+            new bootstrap.Modal(document.getElementById('employeeModal')).show();
+        }
+
+        async function openEditModal(id) {
+            if(!checkAdminAuthority()) return;
+            UI.showLoading();
+            await loadDepartmentsToSelect();
+            const res = await fetchAuth(`employees/${id}`);
+            UI.hideLoading();
+            if(res && res.ok) {
+                const json = await res.json();
+                const emp = json.data || json;
+                document.getElementById("editId").value = emp.id;
+                document.getElementById("firstName").value = emp.firstName;
+                document.getElementById("lastName").value = emp.lastName;
+                document.getElementById("email").value = emp.email;
+                document.getElementById("phone").value = emp.phone;
+                document.getElementById("startDate").value = emp.startDate ? emp.startDate.split('T')[0] : "";
+                document.getElementById("departmentSelect").value = emp.departmentId;
+                document.getElementById("roleSelect").value = emp.role || "User";
+                document.getElementById("modalTitle").innerText = "Personel Düzenle";
+                new bootstrap.Modal(document.getElementById('employeeModal')).show();
+            }
+        }
+
+        // 5. Kaydetme Fonksiyonu
+        document.getElementById("employeeForm").addEventListener("submit", async function(e) {
+            e.preventDefault();
+            if(!checkAdminAuthority()) return;
+
+            const editId = document.getElementById("editId").value;
+            const payload = {
+                id: editId ? parseInt(editId) : 0,
+                firstName: document.getElementById("firstName").value,
+                lastName: document.getElementById("lastName").value,
+                email: document.getElementById("email").value,
+                phone: document.getElementById("phone").value,
+                departmentId: parseInt(document.getElementById("departmentSelect").value),
+                role: document.getElementById("roleSelect").value,
+                startDate: new Date(document.getElementById("startDate").value).toISOString(),
+                isDeleted: false
+            };
+
+            UI.showLoading();
+            try {
+                const res = editId 
+                    ? await fetchAuth(`employees/${editId}`, { method: "PUT", body: JSON.stringify(payload) }) 
+                    : await fetchAuth("employees", { method: "POST", body: JSON.stringify(payload) });
+                
+                UI.hideLoading();
+                if(res && res.ok) { 
+                    bootstrap.Modal.getInstance(document.getElementById('employeeModal')).hide(); 
+                    loadEmployees(); 
+                    UI.success("İşlem başarıyla tamamlandı."); 
+                } else {
+                    const err = await res.text();
+                    UI.error("Hata: " + err);
+                }
+            } catch (err) {
+                UI.hideLoading();
+                UI.error("Sunucuya bağlanılamadı.");
+            }
+        });
+
+        // 6. Silme
+        async function deleteEmployee(id) {
+            if(!checkAdminAuthority()) return;
+            if(await UI.confirm("Silme Onayı", "Bu personeli silmek istediğinize emin misiniz?")) {
+                const res = await fetchAuth(`employees/${id}`, { method: "DELETE" });
+                if(res && res.ok) { 
+                    loadEmployees(); 
+                    UI.toast("Personel silindi."); 
+                } else { 
+                    UI.error("Personel silinemedi. Üzerinde zimmet bulunuyor olabilir."); 
+                }
+            }
+        }
+
+        // 7. Departman Seçici Doldurma
+        async function loadDepartmentsToSelect() {
+            const res = await fetchAuth("departments");
+            const select = document.getElementById("departmentSelect");
+            if(res && res.ok) {
+                const json = await res.json();
+                const depts = json.data || json || [];
+                select.innerHTML = '<option value="">Departman Seçiniz...</option>';
+                depts.forEach(d => select.innerHTML += `<option value="${d.id}">${d.name}</option>`);
+            } else {
+                select.innerHTML = '<option value="">Hata!</option>';
+            }
+        }
+
+        // 8. Excel İşlemleri
+        function downloadTemplate() {
+            const headers = [["FirstName", "LastName", "Email", "Phone", "StartDate", "DepartmentId", "Role"]];
+            const wb = XLSX.utils.book_new();
+            const ws = XLSX.utils.aoa_to_sheet(headers);
+            XLSX.utils.book_append_sheet(wb, ws, "PersonelŞablon");
+            XLSX.writeFile(wb, "Personel_Yukleme_Sablonu.xlsx");
+        }
+
+        function exportToExcel() {
+            const table = document.getElementById("employeeTable").cloneNode(true);
+            const rows = table.rows;
+            for (let i = 0; i < rows.length; i++) rows[i].deleteCell(-1); // İşlemler sütununu sil
+            XLSX.writeFile(XLSX.utils.table_to_book(table, {sheet: "Personeller"}), "Personel_Listesi.xlsx");
+        }
+
+        // 9. Canlı Arama
+        document.getElementById('searchInput').addEventListener('keyup', function() {
+            const val = this.value.toLowerCase();
+            document.querySelectorAll('#tableBody tr').forEach(row => {
+                row.style.display = row.textContent.toLowerCase().includes(val) ? '' : 'none';
+            });
+        });
+
+        // Sayfa açıldığında yükle
+        loadEmployees();
+    </script>
+</body>
+</html>

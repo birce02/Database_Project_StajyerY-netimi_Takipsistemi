@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Yönetim Paneli</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body { display: flex; min-height: 100vh; background-color: #f8f9fa; }
+        .sidebar { width: 250px; background-color: #343a40; color: white; padding: 20px; flex-shrink: 0; }
+        .sidebar a { color: #cfd8dc; text-decoration: none; display: block; padding: 10px; margin-bottom: 5px; border-radius: 5px; }
+        .sidebar a:hover, .sidebar a.active { background-color: #495057; color: white; }
+        .content { flex-grow: 1; padding: 20px; }
+        
+        /* İstatistik Kartları */
+        .stat-card {
+            border-radius: 10px; color: white; padding: 20px; margin-bottom: 20px;
+            position: relative; overflow: hidden; transition: transform 0.3s; box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        .stat-card:hover { transform: translateY(-5px); }
+        .stat-card h3 { font-size: 2.5rem; font-weight: bold; margin: 0; }
+        .stat-card p { font-size: 1.1rem; margin: 0; opacity: 0.9; }
+        .stat-card .icon { position: absolute; right: 20px; top: 50%; transform: translateY(-50%); font-size: 4rem; opacity: 0.2; }
+        
+        /* Renkler */
+        .bg-blue { background: linear-gradient(45deg, #4099ff, #73b4ff); }
+        .bg-green { background: linear-gradient(45deg, #2ed8b6, #59e0c5); }
+        .bg-yellow { background: linear-gradient(45deg, #FFB64D, #ffcb80); }
+        .bg-red { background: linear-gradient(45deg, #FF5370, #ff869a); }
+
+        /* Grafik Kutusu */
+        .chart-container {
+            background: white; padding: 20px; border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            height: 450px; position: relative; 
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+        }
+        canvas { max-height: 350px; width: 100%; }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <h4 class="text-center mb-4">Envanter Takip</h4>
+        <a href="dashboard.html" class="active"><i class="fas fa-home me-2"></i> Anasayfa</a>
+        <a href="departments.html"><i class="fas fa-building me-2"></i> Departmanlar</a>
+        <a href="universities.html"><i class="fas fa-university me-2"></i> Üniversiteler</a>
+        <a href="employees.html"><i class="fas fa-users me-2"></i> Personel</a>
+        <a href="interns.html"><i class="fas fa-user-graduate me-2"></i> Stajyerler</a>
+        <a href="inventory.html"><i class="fas fa-laptop me-2"></i> Envanter</a>
+        <a href="assignments.html"><i class="fas fa-tasks me-2"></i> Zimmetler</a>
+        <a href="maintenance.html"><i class="fas fa-tools me-2"></i> Bakım</a>
+        <hr>
+        <a href="#" onclick="logout()" class="text-danger"><i class="fas fa-sign-out-alt me-2"></i> Çıkış Yap</a>
+    </div>
+
+    <div class="content">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1>Hoşgeldiniz, <span id="userDisplay">...</span></h1>
+            <span class="text-muted" id="currentDate"></span>
+        </div>
+
+        <div class="row">
+            <div class="col-md-3">
+                <div class="stat-card bg-blue">
+                    <div class="icon"><i class="fas fa-users"></i></div>
+                    <h3 id="countEmployee">-</h3>
+                    <p>Toplam Personel</p>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card bg-yellow">
+                    <div class="icon"><i class="fas fa-user-graduate"></i></div>
+                    <h3 id="countIntern">-</h3>
+                    <p>Toplam Stajyer</p>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card bg-red">
+                    <div class="icon"><i class="fas fa-boxes"></i></div>
+                    <h3 id="countInventory">-</h3>
+                    <p>Toplam Envanter</p>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card bg-green">
+                    <div class="icon"><i class="fas fa-check-circle"></i></div>
+                    <h3 id="countAvailable">-</h3>
+                    <p>Müsait Cihaz</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="row mt-4">
+            <div class="col-md-7">
+                <div class="chart-container">
+                    <h5 class="mb-3 text-center text-secondary">Envanter Durum Dağılımı</h5>
+                    
+                    <div id="chartWrapper" style="position: relative; height: 100%; width: 100%; display: flex; justify-content: center;">
+                        <canvas id="inventoryChart"></canvas>
+                    </div>
+                    
+                    <div id="noDataMessage" class="alert alert-warning text-center d-none">
+                        <i class="fas fa-exclamation-triangle me-2"></i> Gösterilecek veri bulunamadı.
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-5">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-header bg-white border-bottom-0">
+                        <h5 class="mb-0 text-primary">Hızlı İşlemler</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="list-group">
+                            <a href="inventory.html" class="list-group-item list-group-item-action py-3">
+                                <i class="fas fa-plus-circle me-3 text-success"></i> Yeni Cihaz Ekle
+                            </a>
+                            <a href="assignments.html" class="list-group-item list-group-item-action py-3">
+                                <i class="fas fa-hand-holding me-3 text-primary"></i> Cihaz Zimmetle
+                            </a>
+                            <a href="maintenance.html" class="list-group-item list-group-item-action py-3">
+                                <i class="fas fa-tools me-3 text-warning"></i> Arıza Kaydı Oluştur
+                            </a>
+                            <a href="interns.html" class="list-group-item list-group-item-action py-3">
+                                <i class="fas fa-user-plus me-3 text-info"></i> Stajyer Kaydet
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="assets/js/config.js"></script>
+    <script src="assets/js/ui.js"></script> 
+    <script src="assets/js/auth.js"></script>
+    <script src="assets/js/api.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+        // 1. Giriş Kontrolü
+        requireAuth();
+        
+        // 2. Ekranda İsim ve Tarih Göster
+        // Google'dan gelen maili veya normal kullanıcı adını al
+        const userEmail = localStorage.getItem("userEmail");
+        const userName = localStorage.getItem("username");
+        document.getElementById("userDisplay").innerText = userEmail || userName || "Kullanıcı";
+        document.getElementById("currentDate").innerText = new Date().toLocaleDateString('tr-TR');
+
+        let myChart = null;
+
+        // 3. İstatistikleri Yükle
+        async function loadDashboardStats() {
+            UI.showLoading();
+
+            try {
+                // --- PERSONEL SAYISI ---
+                try {
+                    const empRes = await fetchAuth("employees");
+                    if(empRes.ok) {
+                        const json = await empRes.json();
+                        const data = json.data ? json.data : json;
+                        document.getElementById("countEmployee").innerText = data.length || 0;
+                    }
+                } catch(e) { console.error("Personel verisi alınamadı"); }
+
+                // --- STAJYER SAYISI ---
+                try {
+                    const stdRes = await fetchAuth("interns");
+                    if(stdRes.ok) {
+                        const json = await stdRes.json();
+                        const data = json.data ? json.data : json;
+                        document.getElementById("countIntern").innerText = data.length || 0;
+                    }
+                } catch(e) { console.error("Stajyer verisi alınamadı"); }
+
+                // --- ENVANTER VE GRAFİK (AKILLI MOD) ---
+                // Backend'deki ismin ne olduğunu bilmediğimiz için sırayla hepsini deniyoruz
+                let items = [];
+                let isInventoryLoaded = false;
+                const potentialEndpoints = ["inventory", "Inventory", "inventoryItems", "products", "InventoryItems"];
+
+                for (const endpoint of potentialEndpoints) {
+                    try {
+                        console.log("Deneniyor: " + endpoint);
+                        const invRes = await fetchAuth(endpoint);
+                        if (invRes.ok) {
+                            const json = await invRes.json();
+                            items = json.data ? json.data : json;
+                            isInventoryLoaded = true;
+                            console.log("Başarılı Endpoint: " + endpoint);
+                            break; // Bulduk, döngüden çık
+                        }
+                    } catch (e) { continue; }
+                }
+
+                if (isInventoryLoaded) {
+                    // Toplam Sayı
+                    document.getElementById("countInventory").innerText = items.length || 0;
+
+                    // Durumları Hesapla (Available, Assigned vb.)
+                    let counts = { Available: 0, Assigned: 0, Maintenance: 0, Damaged: 0, Retired: 0 };
+                    
+                    items.forEach(item => {
+                        // Gelen veri sayı (0) da olabilir, yazı ("Available") da olabilir.
+                        // Hepsini küçük harfe çevirip kontrol ediyoruz.
+                        const s = String(item.status).toLowerCase();
+
+                        if (s === "0" || s === "available" || s === "müsait") counts.Available++;
+                        else if (s === "1" || s === "assigned" || s === "zimmetli") counts.Assigned++;
+                        else if (s === "2" || s === "damaged" || s === "arızalı") counts.Damaged++;
+                        else if (s === "3" || s === "maintenance" || s === "bakımda") counts.Maintenance++;
+                        else if (s === "4" || s === "retired" || s === "hurda") counts.Retired++;
+                    });
+
+                    // Müsait Sayısını Yaz
+                    document.getElementById("countAvailable").innerText = counts.Available;
+
+                    // Grafiği Çiz
+                    renderChart(counts);
+
+                } else {
+                    console.warn("Hiçbir envanter adresi çalışmadı.");
+                    document.getElementById("countInventory").innerText = "0";
+                    document.getElementById("countAvailable").innerText = "0";
+                    // Veri yoksa boş grafik çizme, uyarı göster
+                    document.getElementById('chartWrapper').style.display = 'none';
+                    document.getElementById('noDataMessage').classList.remove('d-none');
+                }
+
+            } catch (error) {
+                console.error("Dashboard genel hatası:", error);
+            } finally {
+                UI.hideLoading();
+            }
+        }
+
+        // 4. Grafik Oluşturma
+        function renderChart(counts) {
+            const ctx = document.getElementById('inventoryChart');
+            const wrapper = document.getElementById('chartWrapper');
+            const noDataMsg = document.getElementById('noDataMessage');
+
+            // Toplam veri 0 ise grafik çizme
+            const total = Object.values(counts).reduce((a, b) => a + b, 0);
+            if (total === 0) {
+                wrapper.style.display = 'none';
+                noDataMsg.classList.remove('d-none');
+                if(myChart) myChart.destroy();
+                return;
+            }
+
+            // Veri varsa grafiği göster
+            wrapper.style.display = 'flex';
+            noDataMsg.classList.add('d-none');
+
+            // Eski grafik varsa temizle
+            if (myChart) myChart.destroy();
+
+            myChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Müsait', 'Zimmetli', 'Arızalı', 'Bakımda', 'Hurda'],
+                    datasets: [{
+                        data: [
+                            counts.Available, 
+                            counts.Assigned, 
+                            counts.Damaged, 
+                            counts.Maintenance, 
+                            counts.Retired
+                        ],
+                        backgroundColor: ['#2ed8b6', '#4099ff', '#FF5370', '#FFB64D', '#5a6268'],
+                        borderWidth: 2,
+                        hoverOffset: 10
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'right', labels: { usePointStyle: true, padding: 20 } }
+                    },
+                    layout: { padding: 10 }
+                }
+            });
+        }
+
+        // Sayfa açılınca çalıştır
+        loadDashboardStats();
+    </script>
+    <script src="assets/js/ui.js"></script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/7.0.5/signalr.min.js"></script>
+
+<script src="assets/js/signalr-manager.js"></script>
+
+<script src="assets/js/inventory.js"></script>
+</body>
+</html>
